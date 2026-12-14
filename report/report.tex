@@ -1,0 +1,258 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{times}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{microtype}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{../figures/}}
+\setlength{\parskip}{3pt}
+
+\title{Single Points of Failure in the npm Dependency Network}
+\author{Opemipo Ayenimelo (202583018)\\
+COMP 6917 Complex Networks, Fall 2026 \quad Instructor: Dr.\ Kaiyang Liu}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+JavaScript software is assembled from long chains of npm packages, so a failure in one package can spread to everything that depends on it. I collected the 5,000 most-downloaded npm packages in November 2026 and modelled them as a directed dependency network with 8,429 edges. I rank packages by in-degree, PageRank and \emph{blast radius} (the number of packages that depend on a package directly or indirectly), simulate the removal of packages, and combine the network with maintainer data. The network is sparse, almost acyclic and has a heavy-tailed in-degree distribution. The most critical package, \texttt{tslib}, is depended on by 6.7\% of the network. Removing 10 well-chosen packages breaks 25\% of the network, while removing 10 random packages breaks about 1\%. Of the 100 most critical packages, 53 have a single maintainer, and 13 maintainer accounts together reach half of the network. These results show that risk in npm is concentrated in a few packages and a few people.
+\end{abstract}
+
+\section{Introduction}
+
+npm is the package registry for JavaScript. A package lists the other packages it needs, and those packages list their own, so installing one package can pull in many others. Two incidents show why this matters. In 2016 the author of \texttt{left-pad}, an 11-line package, unpublished it, and builds across the industry broke. In 2018 the package \texttt{event-stream} was handed to a new maintainer, who added code aimed at stealing cryptocurrency. In both cases one small package, or one person, affected a large part of the ecosystem.
+
+This project follows the six-step research workflow of the course: (1) identify a data set, (2) construct a graph model, (3) determine metrics, (4) implement algorithms, (5) discover knowledge from the metrics and (6) generate understanding. It answers three research questions:
+\begin{itemize}\setlength{\itemsep}{0pt}
+\item \textbf{RQ1:} Which packages are most critical by in-degree, PageRank and blast radius?
+\item \textbf{RQ2:} How much of the ecosystem breaks when top-ranked packages are removed, compared with random removal?
+\item \textbf{RQ3:} How much of the ecosystem depends on critical single-maintainer packages?
+\end{itemize}
+
+\textbf{Related work.} Zimmermann et al.~\cite{zimmermann2019} showed with 2018 data that a small number of npm packages and maintainer accounts could affect a large part of the ecosystem. Decan et al.~\cite{decan2019} compared how dependency networks grow in seven packaging ecosystems, including npm. Albert et al.~\cite{albert2000} showed that scale-free networks tolerate random failures but break quickly under targeted attacks. This project revisits Zimmermann et al.'s question on 2026 data and adds a removal experiment in the spirit of Albert et al.
+
+\section{Data set (Step 1)}
+
+npm offers no list of its most popular packages, so I wrote a Python script, \texttt{collect\_npm.py}, that uses only the public registry APIs. It ran on 17 November 2026 and has three stages:
+\begin{enumerate}\setlength{\itemsep}{0pt}
+\item \textbf{Candidates.} The registry search API was queried with 93 broad terms (for example \texttt{react}, \texttt{cli}, \texttt{test}, \texttt{parser}), up to 1,000 results each. This produced 80,204 distinct candidate packages, each with its weekly download count.
+\item \textbf{Ranking.} Candidates were sorted by weekly downloads and the top 5,000 kept. The least popular package in the sample still has about 2.65 million downloads per week.
+\item \textbf{Manifests.} For each package, the manifest of its latest version was downloaded. I kept its runtime \texttt{dependencies} and the list of npm accounts allowed to publish it (its maintainers).
+\end{enumerate}
+The script retries when the registry is busy and saves its progress, so it can be resumed. The raw data (candidates, manifests and the ranked list) is kept in \texttt{data/raw/}.
+
+\section{Graph model (Step 2)}
+
+Each package is a node. A directed edge $A \rightarrow B$ means that $A$ lists $B$ as a runtime dependency. Only \texttt{dependencies} are used; \texttt{devDependencies} are excluded because they are not installed by people who use the package. Edges are kept only when both packages are in the sample; 3,366 dependencies point to packages outside it. Each node also stores its weekly downloads and its maintainer accounts. The result is a simple directed graph with $n = 5{,}000$ nodes and $m = 8{,}429$ edges (Table~\ref{tab:basic}).
+
+With this direction, the packages that depend on $v$ are exactly the \emph{ancestors} of $v$: the nodes with a directed path to $v$. If $v$ disappears or is compromised, all of its ancestors are affected.
+
+\section{Metrics (Step 3)}
+
+\begin{itemize}\setlength{\itemsep}{1pt}
+\item \textbf{Structure:} weakly and strongly connected components, degree distributions, average clustering of the undirected graph and reciprocity.
+\item \textbf{In-degree} $k^{\text{in}}_v$: the number of packages that depend on $v$ directly.
+\item \textbf{PageRank} $x_v$ with damping $\alpha = 0.85$~\cite{page1999,newman2018}: a package scores highly when important packages depend on it.
+\item \textbf{Blast radius} $b_v = |\mathrm{Anc}(v)|$: the number of packages that depend on $v$ directly or indirectly. This is the main measure of criticality, because it counts the full chain reaction.
+\item \textbf{Broken share} after removing a set $S$: $\big|\bigcup_{v\in S} (\{v\} \cup \mathrm{Anc}(v))\big| / n$.
+\item \textbf{Largest weakly connected component (LWCC)} under node removal, as in Albert et al.~\cite{albert2000}.
+\item \textbf{Maintainer reach} of an account $a$ with packages $P(a)$: $R(a) = P(a) \cup \bigcup_{p \in P(a)} \mathrm{Anc}(p)$, the packages affected if that account is taken over.
+\end{itemize}
+
+\section{Algorithms and implementation (Step 4)}
+
+All analysis is in \texttt{analyze.py}. Every metric is computed by my own code; NetworkX~\cite{networkx} is only used to check the results and to find strongly connected components.
+
+\textbf{PageRank} is computed by power iteration from its definition,
+\[
+x_i \leftarrow \frac{1-\alpha}{n} + \alpha \sum_{j \rightarrow i} \frac{x_j}{k^{\text{out}}_j} + \frac{\alpha}{n} \sum_{j:\,k^{\text{out}}_j = 0} x_j ,
+\]
+where the last term shares the score of the 2,298 packages with no dependencies (dangling nodes) equally among all nodes. It converged in 24 iterations (L1 change below $10^{-12}$), and the largest difference from \texttt{networkx.pagerank} was $9.9\times10^{-11}$, with an identical top 20.
+
+\textbf{Blast radius} is a breadth-first search from each node along reversed edges, $O(n(n+m))$ in total. It matched \texttt{networkx.ancestors} on 200 randomly chosen packages. The same search, run while skipping nodes already broken, gives the broken share after each removal in RQ2.
+
+\textbf{Removal strategies.} Packages are removed in the order of each ranking (in-degree, PageRank, blast radius), at random (mean of 50 runs) and by a \emph{greedy} worst case that always removes the package breaking the most not-yet-broken packages. Because the broken share is a coverage function, a package's extra gain can only shrink as more packages are removed, so a lazy greedy that re-checks only the current best candidate gives exactly the same order as checking every package at each step. The same greedy is used to find the fewest maintainer accounts that reach a given share of the network.
+
+\textbf{LWCC under removal} uses my own BFS. Nodes are removed in order of their initial total degree, or at random (mean of 10 orders), in steps of 1\% up to 20\%.
+
+\textbf{Power-law fit.} The tail exponent uses the discrete approximation of Clauset et al.~\cite{clauset2009}, $\hat\alpha = 1 + n_{\text{tail}}\big[\sum_i \ln\frac{k_i}{k_{\min}-1/2}\big]^{-1}$, with $k_{\min}$ chosen to minimise the Kolmogorov--Smirnov distance.
+
+The whole analysis runs in a few seconds. Results are written to \texttt{results/} as CSV and JSON, and figures to \texttt{figures/}.
+
+\section{Results (Step 5)}
+
+\subsection{Network structure}
+
+\begin{table}[t]
+\centering
+\small
+\caption{Basic properties of the npm dependency network.}
+\label{tab:basic}
+\begin{tabular}{lr@{\qquad}lr}
+\toprule
+Nodes / edges & 5,000 / 8,429 & Largest SCC & 3 nodes \\
+Mean in-/out-degree & 1.69 & Packages in any cycle & 10 \\
+Density & $3.4\times10^{-4}$ & No dependents (in-degree 0) & 2,131 (43\%) \\
+Weak components & 1,100 & No dependencies (out-degree 0) & 2,298 (46\%) \\
+Largest WCC & 3,693 (73.9\%) & Isolated packages & 982 \\
+Max in-degree & 292 (\texttt{tslib}) & Max out-degree & 70 \\
+Avg.\ clustering (undirected) & 0.149 & Reciprocity & 0.0009 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The network is very sparse (Table~\ref{tab:basic}). Most packages are in one weakly connected component, but the largest strongly connected component has only 3 packages and only 10 packages are in any cycle, so the network is almost a directed acyclic graph, as expected for dependency networks. Reciprocity is close to zero.
+
+The in-degree distribution is heavy-tailed (Figure~\ref{fig:degree}, left). Its tail is consistent with a power law with $\hat\alpha \approx 2.55$ for $k \ge 16$ (KS distance 0.068). The out-degree tail is steeper and fits less well ($\hat\alpha \approx 3.33$, KS 0.13): packages differ much more in how many dependents they have than in how many dependencies they declare. Only 64 packages lie in the in-degree tail, so the power law should be read as a description, not as proof of a scale-free mechanism.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.49\linewidth]{fig1_degree_ccdf.png}\hfill
+\includegraphics[width=0.49\linewidth]{fig6_downloads_vs_blast.png}
+\caption{Left: complementary CDF of in- and out-degree with the fitted power law. Right: weekly downloads against blast radius (log scales).}
+\label{fig:degree}
+\end{figure}
+
+\subsection{RQ1: the most critical packages}
+
+\begin{table}[t]
+\centering
+\small
+\caption{Top 10 packages by blast radius, with their in-degree and number of maintainers.}
+\label{tab:top}
+\begin{tabular}{rlrrrc}
+\toprule
+Rank & Package & Blast radius & Share & In-degree & Maintainers \\
+\midrule
+1 & \texttt{tslib} & 334 & 6.7\% & 292 & 7 \\
+2 & \texttt{debug} & 217 & 4.3\% & 90 & 2 \\
+3 & \texttt{@babel/helper-validator-identifier} & 198 & 4.0\% & 5 & 4 \\
+4 & \texttt{picomatch} & 198 & 4.0\% & 38 & 4 \\
+5 & \texttt{@babel/helper-string-parser} & 172 & 3.4\% & 1 & 4 \\
+6 & \texttt{@babel/types} & 171 & 3.4\% & 41 & 4 \\
+7 & \texttt{js-tokens} & 171 & 3.4\% & 6 & 1 \\
+8 & \texttt{undici-types} & 170 & 3.4\% & 4 & 2 \\
+9 & \texttt{@types/node} & 165 & 3.3\% & 94 & 1 \\
+10 & \texttt{picocolors} & 157 & 3.1\% & 34 & 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\texttt{tslib}, the runtime helper library for TypeScript, is the most critical package by all three metrics: 292 packages depend on it directly and 334 (6.7\%) directly or indirectly (Table~\ref{tab:top}, Figure~\ref{fig:top}). The rest of the top ten are small utility packages: Babel's parser helpers, string and colour utilities, and type definitions.
+
+The three rankings are strongly correlated overall (Spearman $\rho$ between 0.92 and 0.94), but they disagree at the top: only 44 packages are in the top 100 of all three, and in-degree and blast radius share only 49. Blast radius finds packages that in-degree misses. \texttt{@babel/helper-string-parser} has one direct dependent but a blast radius of 172, because it sits deep inside Babel and everything that uses Babel reaches it through a chain. Ranking by direct dependents alone would hide such packages.
+
+Popularity is only a rough guide to criticality. Weekly downloads and blast radius have Spearman $\rho = 0.55$ (Figure~\ref{fig:degree}, right): many heavily downloaded packages are leaves with no dependents in the sample.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.78\linewidth]{fig2_top_blast_radius.png}
+\caption{Top 15 packages by blast radius. Orange bars have a single maintainer.}
+\label{fig:top}
+\end{figure}
+
+\subsection{RQ2: removal experiments}
+
+\begin{table}[t]
+\centering
+\small
+\caption{Share of the network broken (\%) after removing $k$ packages.}
+\label{tab:removal}
+\begin{tabular}{rrrrrr}
+\toprule
+$k$ & Greedy (worst case) & PageRank & In-degree & Blast radius & Random (mean $\pm$ sd) \\
+\midrule
+1 & 6.7 & 6.7 & 6.7 & 6.7 & 0.1 $\pm$ 0.2 \\
+10 & 25.0 & 22.2 & 19.3 & 19.3 & 1.2 $\pm$ 0.8 \\
+50 & 41.1 & 35.8 & 33.4 & 31.1 & 5.1 $\pm$ 1.4 \\
+100 & 46.9 & 41.4 & 39.8 & 36.8 & 9.4 $\pm$ 1.8 \\
+200 & 53.4 & 46.5 & 43.9 & 40.7 & 16.1 $\pm$ 2.5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Targeted removal breaks the network far faster than random removal (Table~\ref{tab:removal}, Figure~\ref{fig:removal}, left). Removing the 10 packages chosen by the greedy strategy breaks 25.0\% of the network; removing 10 random packages breaks 1.2\%. Even after 200 random removals only 16\% is broken, because most packages have no dependents.
+
+A less expected result is that ranking by blast radius is the \emph{weakest} targeted strategy from about 20 removals onwards, even though it is the best single-package measure. The top packages by blast radius overlap heavily: the Babel helpers, for example, are needed by almost the same set of packages, so removing a second one breaks little that is new. The greedy strategy accounts for this overlap and stays ahead of every static ranking. For defenders, this means that protecting the ``top $k$'' by any one score double-counts; the packages to secure first are those that cover \emph{different} parts of the ecosystem.
+
+The LWCC experiment (Figure~\ref{fig:removal}, right) shows the pattern Albert et al.\ described for scale-free networks. Removing the 10\% of packages with the highest degree shrinks the LWCC from 73.9\% to 13.6\% of nodes, and at 15\% it has almost vanished (1.3\%). Removing 10\% at random leaves 63.3\% connected, and 53.1\% remains after 20\%.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.49\linewidth]{fig3_removal_broken.png}\hfill
+\includegraphics[width=0.49\linewidth]{fig4_albert_lwcc.png}
+\caption{Left: share of packages broken as packages are removed, by strategy (random: mean $\pm$ one standard deviation over 50 runs). Right: size of the largest weakly connected component under targeted and random removal.}
+\label{fig:removal}
+\end{figure}
+
+\subsection{RQ3: maintainers}
+
+Across all 5,000 packages, 48.9\% have a single maintainer (16 list none). The share is about the same among critical packages: 53 of the top 100 by blast radius have one maintainer (Table~\ref{tab:maint}), so being critical does not attract more maintainers. Together, 24.6\% of the network depends on at least one of these 53 single-maintainer packages, compared with 35.6\% for all of the top 100.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Single-maintainer packages among the top $k$ by blast radius, and the share of the network that depends on them.}
+\label{tab:maint}
+\begin{tabular}{rrrr}
+\toprule
+Top $k$ & Single-maintainer & Network reached by them & Network reached by all top $k$ \\
+\midrule
+10 & 3 (30\%) & 7.9\% & 19.2\% \\
+50 & 29 (58\%) & 18.5\% & 30.5\% \\
+100 & 53 (53\%) & 24.6\% & 35.6\% \\
+500 & 246 (49\%) & 31.6\% & 45.1\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.55\linewidth]{fig5_maintainer_reach.png}
+\caption{Share of the network affected as maintainer accounts are taken over in the worst-case (greedy) order.}
+\label{fig:maint}
+\end{figure}
+
+Looking at accounts instead of packages gives a sharper picture (Figure~\ref{fig:maint}). The sample has 3,833 maintainer accounts. The single account that publishes the \texttt{@types} type-definition packages maintains 270 packages in the sample and reaches 14.9\% of the network on its own; one individual developer with 208 packages reaches 12.2\%. In the worst case, 3 accounts reach 25\% of the network and 13 accounts reach 50\%.
+
+The account ranking also shows that several maintainers do not always mean less risk. Four accounts from the Babel team each reach between 7.3\% and 7.5\% of the network, because they co-maintain the same packages. For abandonment (the ``bus factor''), extra maintainers help. For account takeover, every extra account is one more way to publish a malicious version of the same packages.
+
+\section{Discussion (Step 6)}
+
+\textbf{Risk is concentrated.} npm behaves like the ``robust yet fragile'' networks of Albert et al.: most packages are leaves, so random failures do little, but a small set of hubs and deep helpers hold up a large share of the ecosystem. This agrees with Zimmermann et al.'s 2018 findings, so the concentration they reported has not gone away by 2026. The numbers are not directly comparable, because they studied the whole registry and this project studies the 5,000 most-downloaded packages.
+
+\textbf{Indirect dependencies matter most.} Several of the most critical packages have only a handful of direct dependents. Measures that look only at direct links, or only at popularity, miss them. Blast radius, a simple reverse BFS, is a practical way to find them.
+
+\textbf{What to protect.} The removal experiment suggests prioritising packages by how much \emph{new} reach they cover, not by a single score. The maintainer analysis suggests that the accounts behind those packages, such as large publishing accounts and prolific individual maintainers, deserve the strongest protection, for example mandatory two-factor authentication.
+
+\textbf{Limitations.}
+(1) Blast radius only counts dependents inside the sample; 3,366 dependencies leave it, so real reach is larger and the numbers are lower bounds.
+(2) The sample comes from search results ranked by downloads, so a popular package that no search term surfaced could be missing.
+(3) Maintainers are npm publishing rights, not everyone who contributes on GitHub.
+(4) Only the latest version of each package is used, while real installs resolve version ranges.
+(5) Rankings in RQ2 are computed once, before removal; recomputing them after each removal could change the order.
+(6) Centrality measures exposure, not the likelihood of an attack: a central package is not automatically insecure.
+
+\section{Conclusion}
+
+I built a directed dependency network of the 5,000 most-downloaded npm packages and analysed it with my own implementations of PageRank, blast radius, removal cascades and maintainer reach. The network is sparse, almost acyclic and heavy-tailed. \texttt{tslib} alone is depended on by 6.7\% of the network, 10 well-chosen removals break a quarter of it, and 13 maintainer accounts reach half of it. Future work could extend the sample to the full registry, resolve version ranges, and track how these single points of failure change over time.
+
+\textbf{Reproducibility.} \texttt{collect\_npm.py} collects the data and \texttt{analyze.py} produces every number, table and figure in this report. Both, with the raw data and processed metrics, are included in the submitted project folder.
+
+\begin{thebibliography}{9}\small
+\bibitem{albert2000} R.~Albert, H.~Jeong and A.-L.~Barab\'asi. Error and attack tolerance of complex networks. \emph{Nature}, 406:378--382, 2000.
+\bibitem{clauset2009} A.~Clauset, C.~R.~Shalizi and M.~E.~J.~Newman. Power-law distributions in empirical data. \emph{SIAM Review}, 51(4):661--703, 2009.
+\bibitem{decan2019} A.~Decan, T.~Mens and P.~Grosjean. An empirical comparison of dependency network evolution in seven software packaging ecosystems. \emph{Empirical Software Engineering}, 24(1):381--416, 2019.
+\bibitem{networkx} A.~A.~Hagberg, D.~A.~Schult and P.~J.~Swart. Exploring network structure, dynamics, and function using NetworkX. In \emph{Proc.\ 7th Python in Science Conference (SciPy)}, 2008.
+\bibitem{newman2018} M.~E.~J.~Newman. \emph{Networks}, 2nd edition. Oxford University Press, 2018.
+\bibitem{page1999} L.~Page, S.~Brin, R.~Motwani and T.~Winograd. The PageRank citation ranking: bringing order to the web. Technical report, Stanford InfoLab, 1999.
+\bibitem{zimmermann2019} M.~Zimmermann, C.-A.~Staicu, C.~Tenny and M.~Pradel. Small world with high risks: a study of security threats in the npm ecosystem. In \emph{Proc.\ 28th USENIX Security Symposium}, 2019.
+\end{thebibliography}
+
+\end{document}

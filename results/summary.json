@@ -1,0 +1,320 @@
+{
+  "nodes": 5000,
+  "edges": 8429,
+  "density": 0.0003372274454890978,
+  "mean_degree_in_equals_out": 1.6858,
+  "isolated_nodes": 982,
+  "nodes_with_no_dependents": 2131,
+  "nodes_with_no_dependencies": 2298,
+  "max_in_degree": 292,
+  "max_out_degree": 70,
+  "n_weak_components": 1100,
+  "largest_wcc": 3693,
+  "largest_wcc_share": 0.7386,
+  "n_strong_components": 4994,
+  "largest_scc": 3,
+  "nodes_in_cycles": 10,
+  "is_dag": false,
+  "avg_clustering_undirected": 0.14886238533207033,
+  "reciprocity": 0.0009491042828330763,
+  "powerlaw_in": {
+    "alpha": 2.5488145472107155,
+    "kmin": 16,
+    "n_tail": 64,
+    "ks": 0.0676229025082794
+  },
+  "powerlaw_out": {
+    "alpha": 3.329207199200788,
+    "kmin": 12,
+    "n_tail": 77,
+    "ks": 0.12987012987012986
+  },
+  "pagerank_iterations": 24,
+  "pagerank_max_abs_diff_vs_networkx": 9.938328046806e-11,
+  "pagerank_top20_same_as_networkx": true,
+  "blast_radius_checked_against_networkx_on": 200,
+  "packages_with_blast_radius_0": 2131,
+  "mean_blast_radius": 4.8896,
+  "top100_overlap": {
+    "in_degree_vs_pagerank": 68,
+    "in_degree_vs_blast": 49,
+    "pagerank_vs_blast": 60,
+    "all_three": 44
+  },
+  "spearman": {
+    "in_degree_vs_pagerank": 0.9272529329712224,
+    "in_degree_vs_blast": 0.9444874414232003,
+    "pagerank_vs_blast": 0.9154474556820551,
+    "downloads_vs_blast": 0.5542127058321457,
+    "downloads_vs_in_degree": 0.5051915600531932
+  },
+  "top10": {
+    "in_degree": [
+      "tslib",
+      "@babel/helper-plugin-utils",
+      "@types/node",
+      "debug",
+      "@babel/runtime",
+      "semver",
+      "@aws-sdk/types",
+      "@smithy/types",
+      "@aws-sdk/core",
+      "chalk"
+    ],
+    "pagerank": [
+      "tslib",
+      "@types/node",
+      "@babel/helper-plugin-utils",
+      "undici-types",
+      "@types/unist",
+      "@babel/runtime",
+      "@babel/types",
+      "debug",
+      "@smithy/types",
+      "es-errors"
+    ],
+    "blast_radius": [
+      "tslib",
+      "debug",
+      "@babel/helper-validator-identifier",
+      "picomatch",
+      "@babel/helper-string-parser",
+      "@babel/types",
+      "js-tokens",
+      "undici-types",
+      "@types/node",
+      "picocolors"
+    ]
+  },
+  "top_blast": [
+    {
+      "package": "tslib",
+      "blast_radius": 334,
+      "share": 0.0668,
+      "n_maintainers": 7
+    },
+    {
+      "package": "debug",
+      "blast_radius": 217,
+      "share": 0.0434,
+      "n_maintainers": 2
+    },
+    {
+      "package": "@babel/helper-validator-identifier",
+      "blast_radius": 198,
+      "share": 0.0396,
+      "n_maintainers": 4
+    },
+    {
+      "package": "picomatch",
+      "blast_radius": 198,
+      "share": 0.0396,
+      "n_maintainers": 4
+    },
+    {
+      "package": "@babel/helper-string-parser",
+      "blast_radius": 172,
+      "share": 0.0344,
+      "n_maintainers": 4
+    },
+    {
+      "package": "@babel/types",
+      "blast_radius": 171,
+      "share": 0.0342,
+      "n_maintainers": 4
+    },
+    {
+      "package": "js-tokens",
+      "blast_radius": 171,
+      "share": 0.0342,
+      "n_maintainers": 1
+    },
+    {
+      "package": "undici-types",
+      "blast_radius": 170,
+      "share": 0.034,
+      "n_maintainers": 2
+    },
+    {
+      "package": "@types/node",
+      "blast_radius": 165,
+      "share": 0.033,
+      "n_maintainers": 1
+    },
+    {
+      "package": "picocolors",
+      "blast_radius": 157,
+      "share": 0.0314,
+      "n_maintainers": 1
+    },
+    {
+      "package": "@babel/parser",
+      "blast_radius": 151,
+      "share": 0.0302,
+      "n_maintainers": 4
+    },
+    {
+      "package": "semver",
+      "blast_radius": 147,
+      "share": 0.0294,
+      "n_maintainers": 4
+    },
+    {
+      "package": "@babel/code-frame",
+      "blast_radius": 138,
+      "share": 0.0276,
+      "n_maintainers": 4
+    },
+    {
+      "package": "@babel/helper-plugin-utils",
+      "blast_radius": 131,
+      "share": 0.0262,
+      "n_maintainers": 4
+    },
+    {
+      "package": "obug",
+      "blast_radius": 120,
+      "share": 0.024,
+      "n_maintainers": 1
+    }
+  ],
+  "removal_broken_percent": {
+    "1": {
+      "In-degree": 6.7,
+      "PageRank": 6.7,
+      "Blast radius": 6.7,
+      "Greedy (worst case)": 6.7,
+      "Random mean": 0.1
+    },
+    "5": {
+      "In-degree": 17.16,
+      "PageRank": 14.58,
+      "Blast radius": 15.26,
+      "Greedy (worst case)": 17.82,
+      "Random mean": 0.65
+    },
+    "10": {
+      "In-degree": 19.28,
+      "PageRank": 22.22,
+      "Blast radius": 19.34,
+      "Greedy (worst case)": 24.96,
+      "Random mean": 1.19
+    },
+    "20": {
+      "In-degree": 26.64,
+      "PageRank": 27.48,
+      "Blast radius": 23.9,
+      "Greedy (worst case)": 32.18,
+      "Random mean": 2.3
+    },
+    "50": {
+      "In-degree": 33.44,
+      "PageRank": 35.76,
+      "Blast radius": 31.12,
+      "Greedy (worst case)": 41.1,
+      "Random mean": 5.1
+    },
+    "100": {
+      "In-degree": 39.76,
+      "PageRank": 41.4,
+      "Blast radius": 36.78,
+      "Greedy (worst case)": 46.92,
+      "Random mean": 9.36
+    },
+    "200": {
+      "In-degree": 43.92,
+      "PageRank": 46.48,
+      "Blast radius": 40.68,
+      "Greedy (worst case)": 53.36,
+      "Random mean": 16.06
+    }
+  },
+  "greedy_first_10": [
+    "tslib",
+    "@babel/helper-validator-identifier",
+    "debug",
+    "undici-types",
+    "@types/unist",
+    "@babel/runtime",
+    "es-errors",
+    "picocolors",
+    "picomatch",
+    "@babel/helper-plugin-utils"
+  ],
+  "albert_lwcc": {
+    "0.01": {
+      "targeted": 0.6394,
+      "random": 0.7282
+    },
+    "0.05": {
+      "targeted": 0.4524,
+      "random": 0.6864
+    },
+    "0.1": {
+      "targeted": 0.136,
+      "random": 0.6334
+    },
+    "0.2": {
+      "targeted": 0.0038,
+      "random": 0.5313
+    }
+  },
+  "single_maintainer_share_all": 0.4894,
+  "no_maintainer_listed": 16,
+  "rq3_single_maintainer": {
+    "10": {
+      "single": 3,
+      "single_pct": 30.0,
+      "reach_pct": 7.86,
+      "all_top_k_reach_pct": 19.18
+    },
+    "25": {
+      "single": 8,
+      "single_pct": 32.0,
+      "reach_pct": 12.52,
+      "all_top_k_reach_pct": 25.62
+    },
+    "50": {
+      "single": 29,
+      "single_pct": 58.0,
+      "reach_pct": 18.54,
+      "all_top_k_reach_pct": 30.5
+    },
+    "100": {
+      "single": 53,
+      "single_pct": 53.0,
+      "reach_pct": 24.64,
+      "all_top_k_reach_pct": 35.6
+    },
+    "250": {
+      "single": 120,
+      "single_pct": 48.0,
+      "reach_pct": 27.34,
+      "all_top_k_reach_pct": 39.42
+    },
+    "500": {
+      "single": 246,
+      "single_pct": 49.2,
+      "reach_pct": 31.6,
+      "all_top_k_reach_pct": 45.1
+    }
+  },
+  "n_maintainer_accounts": 3833,
+  "top_maintainer_reach_pct": [
+    14.94,
+    12.16,
+    7.68,
+    7.54,
+    7.48,
+    7.42,
+    7.34,
+    7.3,
+    7.08,
+    6.98
+  ],
+  "accounts_to_reach": {
+    "10%": 1,
+    "25%": 3,
+    "50%": 13
+  }
+}

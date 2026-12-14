@@ -1,0 +1,7 @@
+top_k_by_blast,single_maintainer_pkgs,single_maintainer_pct,packages_depending_on_them,pct_of_network,pct_reached_by_all_top_k
+10,3,30.0,393,7.86,19.18
+25,8,32.0,626,12.52,25.62
+50,29,58.0,927,18.54,30.5
+100,53,53.0,1232,24.64,35.6
+250,120,48.0,1367,27.34,39.42
+500,246,49.2,1580,31.6,45.1
